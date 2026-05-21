@@ -1,0 +1,70 @@
+services:
+  # ========== MySQL 业务数据库 ==========
+  mysql:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-rag_business}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ========== PGVector 向量数据库 ==========
+  pgvector:
+    image: pgvector/pgvector:pg16
+    restart: always
+    environment:
+      POSTGRES_USER: ${PG_USER:-raguser}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-ragpass}
+      POSTGRES_DB: ${PG_DB:-rag_vectors}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgvectordata:/var/lib/postgresql/data
+
+  # ========== Java 业务服务 ==========
+  rag-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: always
+    ports:
+      - "8088:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
+      MYSQL_URL: jdbc:mysql://mysql:3306/rag_business?useUnicode=true&characterEncoding=utf-8&createDatabaseIfNotExist=true
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      PG_HOST: pgvector
+      PG_PORT: 5432
+      PG_DB: ${PG_DB:-rag_vectors}
+      PG_USER: ${PG_USER:-raguser}
+      PG_PASSWORD: ${PG_PASSWORD:-ragpass}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      pgvector:
+        condition: service_started
+
+  # ========== Vue 3 前端 ==========
+  rag-web:
+    build:
+      context: ./rag-web
+      dockerfile: Dockerfile.web
+    restart: always
+    ports:
+      - "3001:80"
+    depends_on:
+      - rag-server
+
+volumes:
+  mysqldata:
+  pgvectordata:

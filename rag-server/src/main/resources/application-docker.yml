@@ -1,0 +1,15 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  datasource:
+    url: ${MYSQL_URL:jdbc:mysql://mysql:3306/rag_business?useUnicode=true&characterEncoding=utf-8&createDatabaseIfNotExist=true}
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root123}
+
+pgvector:
+  host: ${PG_HOST:pgvector}
+  port: ${PG_PORT:5432}
+  database: ${PG_DB:rag_vectors}
+  user: ${PG_USER:raguser}
+  password: ${PG_PASSWORD:ragpass}
