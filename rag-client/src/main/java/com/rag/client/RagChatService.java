@@ -35,6 +35,39 @@ public class RagChatService {
     }
 
     /**
+     * 搜索知识库，返回纯文本结果（供 Agent Tool 调用）.
+     */
+    public String search(String query) {
+        try {
+            Embedding queryEmb = embeddingModel.embed(query).content();
+            EmbeddingSearchResult<TextSegment> result = embeddingStore.search(
+                EmbeddingSearchRequest.builder()
+                    .queryEmbedding(queryEmb)
+                    .maxResults(5)
+                    .minScore(0.5)
+                    .build()
+            );
+
+            StringBuilder sb = new StringBuilder();
+            if (result.matches().isEmpty()) {
+                return "未找到相关内容";
+            }
+            int idx = 1;
+            for (EmbeddingMatch<TextSegment> m : result.matches()) {
+                TextSegment seg = m.embedded();
+                String fileName = seg.metadata().getString("file_name");
+                sb.append("[来源").append(idx).append("] 文件: ").append(fileName).append("\n");
+                sb.append(seg.text()).append("\n\n");
+                idx++;
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            log.error("搜索失败", e);
+            return "搜索出错: " + e.getMessage();
+        }
+    }
+
+    /**
      * RAG 问答，返回 JSON: {"answer":"...","sources":[...]}
      * @param kbIds 知识库ID列表，为空则搜全部
      */

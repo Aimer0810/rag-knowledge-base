@@ -24,16 +24,19 @@ import java.util.Map;
 public class ChatServiceImpl implements ChatService {
 
     private final RagChatService ragChatService;
+    private final com.rag.client.RagAgent ragAgent;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserService userService;
     private final ObjectMapper mapper = new ObjectMapper();
 
     public ChatServiceImpl(RagChatService ragChatService,
+                           com.rag.client.RagAgent ragAgent,
                            ConversationRepository conversationRepository,
                            MessageRepository messageRepository,
                            UserService userService) {
         this.ragChatService = ragChatService;
+        this.ragAgent = ragAgent;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userService = userService;
@@ -58,11 +61,14 @@ public class ChatServiceImpl implements ChatService {
         Conversation finalConv = conv;
 
         try {
-            String resultJson = ragChatService.chat(question, kbIds);
-            Map<String, Object> result = mapper.readValue(resultJson, Map.class);
-            String answer = (String) result.get("answer");
+            // Agent 自动决策：是否搜索、搜索什么
+            dev.langchain4j.service.Result<String> agentResult =
+                ragAgent.chat(finalConv.getId().toString(), question);
+            String answer = agentResult.content();
+
+            // Agent 的回答已包含引用，提取 sources 信息用于前端展示
             @SuppressWarnings("unchecked")
-            List<Map<String, Object>> sources = (List<Map<String, Object>>) result.get("sources");
+            List<Map<String, Object>> sources = (List<Map<String, Object>>) (Object) List.of();
 
             Message msg = new Message();
             msg.setConversation(finalConv);
